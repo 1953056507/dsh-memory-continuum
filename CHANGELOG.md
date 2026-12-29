@@ -19,4 +19,5 @@
   - On-demand pull/sync, optional background read-only pull on startup (`syncOnStart`), last-sync status shown in the tab.
 - Plugins-page tab **记忆延续 / Memory Continuum** with local HTTP API under `/memory-continuum/api/*` (state, import, memory, sync/config, sync) and a cloud sync settings panel.
 - Isolated identifiers for coexistence with Plugin Butler, Delete Session, `dsh-purge-community`, and upstream memory plugins.
-- 37 unit tests covering storage, legacy import, history parsing, snapshot budget, tools, HTTP routes, project identity, directory/Git sync with simulated second devices, startup pull, client registration and package wiring.
+- 39 unit tests covering storage, legacy import, history parsing, snapshot budget, tools, HTTP routes, project identity, directory/Git sync with simulated second devices, startup pull, redaction migrations, client registration and package wiring.
+- Hardened credential redaction for backtick/JSON/quoted values and auto-migrating existing local history/store entries once; short session ids skip the generic `session-` prefix in snapshots and the UI.

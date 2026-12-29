@@ -110,6 +110,6 @@ npm test
 npm run check
 ```
 
-37 unit tests cover storage, legacy import, history parsing, snapshot budgets, tools, HTTP routes, project identity, directory/Git sync with simulated second devices, startup pull, client registration and package wiring. Tests use synthetic sessions in temporary directories and never read real conversation content.
+39 unit tests cover storage, legacy import, history parsing, snapshot budgets, tools, HTTP routes, project identity, directory/Git sync with simulated second devices, startup pull, redaction migrations, client registration and package wiring. Tests use synthetic sessions in temporary directories and never read real conversation content.
 
 MIT licensed. Upstream attribution and legacy-format notes are in [NOTICE.md](NOTICE.md).

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { rmSync } from 'node:fs'
+import { rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   HistoryIndex,
@@ -325,6 +325,47 @@ test('service fallback does not overwrite sessions already indexed from disk', a
     assert.equal(opened, 0)
     assert.equal(index.search('diskonlytoken').length, 1)
     assert.equal(index.search('serviceonlytoken').length, 0)
+  } finally {
+    cleanDir(root)
+  }
+})
+
+test('HistoryIndex migration re-redacts old turns including synced summaries', () => {
+  const root = tempDir()
+  try {
+    const file = join(root, 'history.json')
+    writeFileSync(file, JSON.stringify({
+      version: 1,
+      updatedAt: new Date().toISOString(),
+      files: {},
+      sessions: {
+        'session-old-redact': {
+          id: 'session-old-redact',
+          title: '旧记录',
+          projectPath: 'c:/work/alpha',
+          projectKey: 'path:c:/work/alpha',
+          origin: 'root',
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          source: 'sync',
+          turns: [{
+            turn: 1,
+            at: new Date().toISOString(),
+            user: '旧问题',
+            assistant: '输入：\n- 用户名：admin\n- 密码：`legacy-secret-123`\n保留其他内容',
+          }],
+        },
+      },
+      meta: {},
+    }))
+    const index = new HistoryIndex(file, { maxTurnChars: 2000, redactSecrets: true })
+    const migrated = index.migrateRedaction()
+    assert.equal(migrated.updated, 1)
+    const session = index.search('旧问题')[0]
+    assert.doesNotMatch(session.assistant, /legacy-secret-123/)
+    assert.match(session.assistant, /REDACTED/)
+    assert.match(session.assistant, /保留其他内容/)
+    assert.equal(index.migrateRedaction().updated, 0)
   } finally {
     cleanDir(root)
   }

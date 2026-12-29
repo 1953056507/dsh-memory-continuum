@@ -366,6 +366,12 @@ window.__ModuleLoader__.load({
       }
     }
 
+    function shortSessionId(value) {
+      const text = String(value || "");
+      if (text.indexOf("session-") === 0 && text.length > 8) return text.slice(8, 16);
+      return text.slice(0, 8);
+    }
+
     function scopeTone(scope) {
       if (scope === "user") return "mc-badge mc-badgeUser";
       if (scope === "global") return "mc-badge mc-badgeGlobal";
@@ -467,7 +473,7 @@ window.__ModuleLoader__.load({
 
     function HistoryRow(props) {
       const { item, t, lang } = props;
-      const title = item.title || item.sessionId.slice(0, 12);
+      const title = item.title || shortSessionId(item.sessionId);
       return h(
         "li",
         { className: "mc-history", "data-history-id": item.id, "data-history-session": item.sessionId },
@@ -479,7 +485,7 @@ window.__ModuleLoader__.load({
           item.project ? h("span", { className: "mc-badge" }, item.project) : null,
           h("span", { className: "mc-spacer" }),
           h("span", { className: "mc-meta" }, formatDate(item.date, lang)),
-          h("span", { className: "mc-meta" }, String(item.sessionId).slice(0, 8))
+          h("span", { className: "mc-meta" }, shortSessionId(item.sessionId))
         ),
         h(
           "div",

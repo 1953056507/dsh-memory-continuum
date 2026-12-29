@@ -281,7 +281,7 @@ dsh plugin --profile desktop remove dsh-memory-continuum
 ## 开发与测试
 
 ```sh
-npm test          # 37 个单测：存储、旧版导入、会话回溯、快照预算、工具、HTTP、云同步、多设备模拟、客户端注册
+npm test          # 39 个单测：存储、旧版导入、会话回溯、快照预算、工具、HTTP、云同步、多设备模拟、客户端注册
 npm run check     # 校验包清单、行 id、路由/客户端隔离约束
 ```
 

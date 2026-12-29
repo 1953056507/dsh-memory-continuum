@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { MemoryStore, contentHash } from '../lib/store.js'
 import { normalizeProjectPath, projectLabel, resolveConfig, legacyProjectHash } from '../lib/config.js'
@@ -15,6 +15,8 @@ test('redactSecrets hides common credential shapes and leaves ordinary text alon
     'Authorization: Bearer abcdefghijklmnop',
     'password="hunter2-secret"',
     '密码：super-secret-pass',
+    '- 密码：`backtick-secret-123`',
+    '{"password":"json-secret-456"}',
   ].join('\n')
   const guarded = redactSecrets(input)
   assert.equal(guarded.redacted, true)
@@ -24,8 +26,47 @@ test('redactSecrets hides common credential shapes and leaves ordinary text alon
   assert.doesNotMatch(guarded.text, /Bearer abcdefghijklmnop/)
   assert.doesNotMatch(guarded.text, /hunter2-secret/)
   assert.doesNotMatch(guarded.text, /super-secret-pass/)
+  assert.doesNotMatch(guarded.text, /backtick-secret-123/)
+  assert.doesNotMatch(guarded.text, /json-secret-456/)
   assert.match(guarded.text, /\[REDACTED/)
   assert.equal(redactSecrets('普通文本 tokenizer 不是密钥').redacted, false)
+})
+
+test('MemoryStore migration re-redacts legacy records once', () => {
+  const dir = tempDir()
+  try {
+    const file = join(dir, 'store.json')
+    writeFileSync(file, JSON.stringify({
+      version: 1,
+      updatedAt: new Date().toISOString(),
+      memories: [{
+        id: 'mc-0123456789',
+        scope: 'user',
+        kind: 'preference',
+        content: '- 密码：`legacy-secret-789`',
+        projectPath: null,
+        legacyProjectId: null,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        archived: false,
+        pinned: false,
+        source: { type: 'tool' },
+        hash: 'stale',
+      }],
+      meta: {},
+    }))
+    const store = new MemoryStore(file)
+    const first = store.migrateRedaction()
+    assert.equal(first.updated, 1)
+    const record = store.all()[0]
+    assert.doesNotMatch(record.content, /legacy-secret-789/)
+    assert.match(record.content, /REDACTED/)
+    assert.notEqual(record.hash, 'stale')
+    const second = store.migrateRedaction()
+    assert.equal(second.updated, 0)
+  } finally {
+    cleanDir(dir)
+  }
 })
 
 test('config resolution uses DSH_HOME defaults and validates input', () => {
