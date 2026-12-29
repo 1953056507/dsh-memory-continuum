@@ -1,7 +1,7 @@
 {
   "name": "dsh-memory-continuum",
   "version": "0.1.0",
-  "description": "DeepSeek Harness 0.4 memory continuity plugin: persistent cross-session memory plus automatic, read-only backfill of legacy dsh-memory-evolve data and older DSH sessions. 跨会话长期记忆与旧会话/旧记忆自动继承。",
+  "description": "DeepSeek Harness 0.4 memory continuity plugin: persistent cross-session memory, automatic read-only backfill of legacy dsh-memory-evolve data and older DSH sessions, and optional compact cross-device cloud sync via Git or a cloud-drive folder. 跨会话长期记忆、旧记忆自动继承与按需跨设备云同步。",
   "license": "MIT",
   "type": "module",
   "main": "lib/index.js",
@@ -54,7 +54,9 @@
     "memory",
     "long-term-memory",
     "session-continuity",
-    "memory-evolve"
+    "memory-evolve",
+    "cloud-sync",
+    "git-sync"
   ],
   "repository": {
     "type": "git",

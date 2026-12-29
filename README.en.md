@@ -1,6 +1,6 @@
 # Memory Continuum · dsh-memory-continuum
 
-> A standalone long-term memory plugin for DeepSeek Harness 0.4: **new sessions inherit old memory**.  
+> A standalone long-term memory plugin for DeepSeek Harness 0.4: **new sessions inherit old memory, new devices pick up old projects**.  
 > Inspired by [csyangwen/dsh-memory-evolve](https://github.com/csyangwen/dsh-memory-evolve), but independently implemented for DSH 0.4 with its own namespace.
 
 [中文](README.md) · [Compatibility](docs/COMPATIBILITY.md) · [Design](docs/DESIGN.md) · [Changelog](CHANGELOG.md)
@@ -13,6 +13,7 @@ The upstream `dsh-memory-evolve` entry does not activate on current DSH 0.4.0-rc
 - **Read-only backfill**: legacy files and session logs are never rewritten, moved or deleted. Imports are idempotent (content-hash dedupe) and keep the source directory untouched.
 - **Curated memory scopes**: `user` (profile), `global` facts and `project` decisions; pin, archive, restore and search.
 - **Bounded context**: a `[Memory Continuum]` runtime context combines profile/global/project memories with a small stale-session digest; more detail is available through `continuum_recall`.
+- **Optional compact cloud sync**: on demand, sync user/global/project memories and a small project recap to a private Git repo or cloud-drive folder. On a new device, pull once (or enable startup pull) and a cloned project with the same Git remote matches its memories even at a different local path—saving the tokens needed to re-explain the project.
 - **Coexistence by construction**: unique package/config/tool/route/storage/CSS identifiers. It never calls another plugin's internals or edits its data.
 
 ## Carry-over from old sessions
@@ -21,6 +22,23 @@ The upstream `dsh-memory-evolve` entry does not activate on current DSH 0.4.0-rc
 2. **Older DSH sessions** in `$DSH_HOME/sessions`: `*.jsonl.zstd` (Node built-in zstd) and `*.jsonl`; only real human user messages and final visible assistant text are indexed. Sessions are refreshed incrementally by `size+mtime`, and removed when the underlying session log is removed (so Delete Session is respected). A read-only `sessionPersistence` service fallback covers non-JSONL backends.
 
 When a new session is assembled, same-project history comes first. If same-project items exist, at most two other-project root turns fill remaining slots; if none exist, recent other-project turns fill the remaining budget. The digest is explicitly labelled as reference data, not instructions. Common credential shapes are locally redacted by default.
+
+## Cross-device cloud sync (configure once, run on demand)
+
+Sync is off by default. Open the **Memory Continuum** tab → **Cross-device cloud sync** card and choose one of:
+
+- **Cloud folder** (`syncProvider: directory`): point to the local folder managed by OneDrive/Dropbox/坚果云 etc. The plugin maintains `memory-sync.json` there; the cloud client moves it to other devices.
+- **Private Git repository** (`syncProvider: git`): provide an HTTPS/SSH remote and branch. The plugin uses your existing Git credential manager/SSH setup, keeps a dedicated cache under `$DSH_HOME/memory-continuum/sync-git/`, and never touches your project repository. Pushes on non-fast-forward automatically re-fetch, merge, rebuild and retry up to 3 times; there is no force push.
+
+Buttons and semantics:
+
+- **Merge & sync to cloud** — fetch/merge first, then write a merged pack and push/commit if it changed.
+- **Pull from cloud** — merge remote into local only.
+- **Pull on startup** — once configured, a background read-only pull at DSH boot; pushes are never automatic.
+
+Project identity uses the normalized Git remote (`https://host/owner/repo.git`, `git@host:owner/repo.git` and `ssh://...` resolve to the same key). Without a usable remote it falls back to the normalized absolute path. Project memories and project recaps therefore follow the repository across machines even when cloned into different directories.
+
+Tracks (UI checkboxes / config keys): `syncUser` (user profile), `syncGlobal` (global facts), `syncProjects` (project memories), `syncProjectHistory` (compact project recaps, default on), and `syncLogs` (legacy logs, default off). Project recaps are capped per project (`syncMaxSessionsPerProject: 6`, `syncMaxTurnsPerProject: 12`, `syncMaxTurnChars: 1200`) and exclude subagent sessions, tool calls, full session files, attachments and workspace files. A device with tracks disabled still carries remote entries for those tracks through unchanged, so it never erases another device's data. The pack is unencrypted JSON: use a **private** repository/folder and enable only the tracks you want in the cloud.
 
 ## Install
 
@@ -36,7 +54,7 @@ Restart DSH after installation. The bundled `cordis.patch.yml` registers the hos
 
 ## Use
 
-- A new **Memory Continuum** tab appears on the official Plugins page (alongside Plugin Butler, with its own tab id). It shows memory/history stats, searches memories and old sessions, archives/restores memories, and offers a **Rescan old memory** button.
+- A new **Memory Continuum** tab appears on the official Plugins page (alongside Plugin Butler, with its own tab id). It shows memory/history stats, searches memories and old sessions, archives/restores memories, offers **Rescan old memory**, and hosts the **Cross-device cloud sync** card with provider, tracks, startup-pull toggle, save/pull/sync buttons and last-sync status.
 - Model tools: `continuum_remember`, `continuum_recall`, `continuum_list`, `continuum_forget`, `continuum_import`.
 - New sessions automatically receive a bounded `[记忆延续 Memory Continuum]` runtime context containing user/global/project memories and old-session excerpts. Context is registered with `interpolate: false`, so literal `{{...}}` text is safe.
 
@@ -53,13 +71,15 @@ Override via the profile `cordis.patch.yml` row `id: memory-continuum`:
     autoImportLegacy: true
     autoImportSessions: true
     redactSecrets: true
+    syncProvider: 'off'      # off | directory | git (or configure in the tab)
+    syncOnStart: false
 ```
 
-Other keys: `memoryDir`, `legacyMemoryDir`, `sessionsDir`, `snapshotOrder`, `maxContentChars`, `maxTurnChars`, `maxSessionFiles`, `maxSessionBytes`, `legacyDailyFiles`, `refreshThrottleMs`. See [README.md](README.md) for the full table.
+Other keys: `memoryDir`, `legacyMemoryDir`, `sessionsDir`, `snapshotOrder`, `maxContentChars`, `maxTurnChars`, `maxSessionFiles`, `maxSessionBytes`, `legacyDailyFiles`, `refreshThrottleMs`, plus sync keys `syncDirectory`, `syncRemote`, `syncBranch`, `syncFile`, `syncUser`, `syncGlobal`, `syncProjects`, `syncProjectHistory`, `syncLogs`, `syncOnStart`, `syncMaxSessionsPerProject`, `syncMaxTurnsPerProject`, `syncMaxTurnChars`, `syncGitTimeoutMs`. Settings saved in the tab live in `store.json` → `meta.syncSettings` and override profile defaults. See [README.md](README.md) for the full table.
 
 ## Data and privacy
 
-Only `$DSH_HOME/memory-continuum/` is written (`store.json`, `history.json`, locks/temp files). No network requests or telemetry. Indexed snippets are sent to the model provider only as part of normal prompt assembly in the running DSH process, which is necessary for the model to remember them. Disable `autoImportSessions` if you do not want old sessions indexed, or delete old sessions in DSH. Automated redaction covers common credential shapes but is not a guarantee.
+Only `$DSH_HOME/memory-continuum/` is written (`store.json`, `history.json`, optional `sync-git/` cache, locks/temp files). With sync off there are no network requests and no telemetry. After you configure sync, the plugin reads/writes `memory-sync.json` only in your chosen Git remote or cloud folder. The pack is unencrypted JSON; use private targets and select tracks accordingly. Indexed snippets are sent to the model provider only as part of normal prompt assembly in the running DSH process. Disable `autoImportSessions` if you do not want old sessions indexed, or delete old sessions in DSH. Automated redaction covers common credential shapes but is not a guarantee.
 
 ## Isolation and compatibility
 
@@ -67,10 +87,10 @@ Only `$DSH_HOME/memory-continuum/` is written (`store.json`, `history.json`, loc
 | --- | --- | --- |
 | Package / row | `dsh-memory-continuum` / `memory-continuum` | `dsh-plugin-butler` / `plugin-butler`; `@kagurazakayashi/dsh-delete-session` / `delete-session`; `dsh-purge-community` / `dsh-purge` |
 | Tools | all `continuum_*` | unchanged |
-| HTTP routes | `/memory-continuum/api/{state,import,memory}` | `/delete-session/delete`, purge and upstream routes |
+| HTTP routes | `/memory-continuum/api/{state,import,memory,sync,sync/config}` | `/delete-session/delete`, purge and upstream routes |
 | Plugins tab | `plugins.tab`, id `memory-continuum`, order 45 | Butler id `plugin-butler`, order 40 |
 | CSS | only `.mc-*` | `.dshpb-*`, `.dshds-*`, etc. |
-| Storage | `$DSH_HOME/memory-continuum/` (legacy dir read-only) | plugin-owned storage |
+| Storage | `$DSH_HOME/memory-continuum/` (legacy dir read-only; Git cache only in `sync-git/`) | plugin-owned storage |
 
 Tested together with Plugin Butler 1.1.0, Delete Session 1.5.0-local.1 and `dsh-purge-community` 1.9.8 on DSH 0.4.0-rc.1. See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
 
@@ -79,7 +99,9 @@ Tested together with Plugin Butler 1.1.0, Delete Session 1.5.0-local.1 and `dsh-
 - Keyword/substring plus CJK n-gram matching, not vector semantic search.
 - Context is budgeted; long sessions are represented by bounded excerpts, with full indexed text available through recall.
 - Redaction is heuristic, not complete DLP.
-- No cross-device sync and no hard delete (archive/restore only).
+- Cloud sync is on demand, not real-time or a full-device backup; it does not sync full DSH data, attachments or source files. Folder mode uses last-writer-wins if two devices write simultaneously; Git mode retries ordinary non-fast-forward conflicts.
+- Sync packs are not end-to-end encrypted; use private targets.
+- No hard delete (archive/restore only).
 
 ## Development
 
@@ -88,6 +110,6 @@ npm test
 npm run check
 ```
 
-Tests use synthetic sessions in temporary directories and never read real conversation content.
+37 unit tests cover storage, legacy import, history parsing, snapshot budgets, tools, HTTP routes, project identity, directory/Git sync with simulated second devices, startup pull, client registration and package wiring. Tests use synthetic sessions in temporary directories and never read real conversation content.
 
 MIT licensed. Upstream attribution and legacy-format notes are in [NOTICE.md](NOTICE.md).

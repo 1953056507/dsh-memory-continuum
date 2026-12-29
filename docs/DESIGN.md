@@ -6,6 +6,7 @@
 2. **Non-destructive backfill**: old `dsh-memory-evolve` files and old DSH session logs are read-only sources.
 3. **Isolation**: the plugin owns every identifier it introduces and depends only on public DSH seams.
 4. **Bounded prompt cost**: injection is deterministic, character-budgeted, marked as non-instruction data, and never interpolates user text as prompt template variables.
+5. **Portable continuity without full sync**: a manually configured, on-demand cloud pack carries selected memories and compact project recaps so a new device recognizes a cloned project without copying the whole DSH home.
 
 ## Host wiring
 
@@ -13,8 +14,9 @@
 
 - `systemPrompt.context({ name: 'memory-continuum:snapshot', interpolate: false, order, text })` — synchronous snapshot; refreshes history index with a throttle before rendering.
 - `tools.register` for five `continuum_*` tools, each with `host: 'independent'` and an explicit output schema.
-- optional `ctx.inject(['webServer'])` registers three exact routes under `/memory-continuum/api/`.
+- optional `ctx.inject(['webServer'])` registers five exact routes under `/memory-continuum/api/`.
 - optional `ctx.inject(['sessionPersistence'])` attaches a read-only service fallback and schedules a background catch-up.
+- optional startup sync runs a background **pull only** when stored sync settings enable it.
 
 All resources are registered through `ctx.effect` and removed on dispose. Headless profiles without `webServer` still get memory tools and context injection.
 
@@ -28,10 +30,11 @@ All resources are registered through `ctx.effect` and removed on dispose. Headle
 
 ## Engine
 
-`MemoryContinuumEngine` (`lib/engine.js`) owns two stores:
+`MemoryContinuumEngine` (`lib/engine.js`) owns two stores plus a cached project-identity resolver (`lib/project-identity.js`):
 
 - `MemoryStore` (`store.json`): curated memories.
 - `HistoryIndex` (`history.json`): old-session turns and file signatures.
+- Sync settings and last-sync result live in `store.json`'s `meta` (`syncSettings`, `syncLast`, `syncDeviceId`).
 
 `initializeSync()` performs, in order:
 
@@ -117,16 +120,78 @@ Service sync (`sessionPersistence.list()` + `open(id, 'read')` + `handle.read()`
 
 `renderSnapshot` sections in order: user profile, global memory, current project memory, old-session digest, footer. Per-item text is capped at 900 characters; preamble, curated blocks, history block and footer are budgeted against `maxSnapshotChars` (minimum 1500). If the final string still exceeds budget, it is truncated as a last resort. `interpolate: false` keeps literal braces and any prompt-like text inert.
 
+## Project identity
+
+Curated records of `scope: 'project'` carry both `projectPath` and `projectKey`. `createProjectIdentityResolver()` asks `git -C <path> config --get remote.origin.url` (falling back to the first configured remote) with a short timeout and normalizes it with `normalizeGitRemoteUrl()`:
+
+- `https://user:pass@host/owner/repo.git`, `git@host:owner/repo.git`, and `ssh://git@host[:port]/owner/repo.git` become one `host[/port]/owner/repo` value;
+- the key is `git:<normalized>`; without a usable remote it is `path:<normalized absolute path>`;
+- local file/Windows paths are deliberately not treated as portable Git identity;
+- resolution results are cached per path; non-existent paths skip Git entirely.
+
+Legacy data imported from `dsh-memory-evolve` and sessions parsed from disk get the resolved key through `projectKeyFor`. Pre-upgrade records are backfilled once by `hydrateProjectKeys()` (hashes are recomputed). Snapshot filtering, `recall`, `list`, and history digest use `isSameProjectRecord()`: matching keys win, normalized path equality remains the fallback. So two clones with the same remote match even at different local directories, and local-only projects still work by path.
+
+## Cloud sync pack
+
+`lib/sync.js` defines a compact envelope:
+
+```json
+{
+  "format": "dsh-memory-continuum-sync",
+  "version": 1,
+  "generatedAt": "ISO-8601",
+  "generatedBy": "mcdev-xxxxxxxx",
+  "tracks": { "user": true, "global": true, "projects": true, "projectHistory": true, "logs": false },
+  "counts": { "memories": 3, "sessions": 2, "turns": 3 },
+  "memories": [{ "id": "mc-…", "scope": "project", "kind": "decision", "content": "…", "projectPath": "…", "projectKey": "git:host/owner/repo", "createdAt": "…", "updatedAt": "…", "archived": false, "pinned": false }],
+  "sessions": [{ "id": "session-…", "title": "…", "projectPath": "…", "projectKey": "git:…", "origin": "root", "turns": [{ "at": "…", "user": "…", "assistant": "…" }] }]
+}
+```
+
+- **No full export**: sessions come from `HistoryIndex.sessionsForSync()` — root sessions only, newest first, capped per project by `syncMaxSessionsPerProject` (6), `syncMaxTurnsPerProject` (12), and `syncMaxTurnChars` (1200). Tool calls, runtime context, subagent sessions, attachments, workspace files and raw session files are never included.
+- **Deterministic**: memories/sessions are sorted by id; `packsEquivalent()` ignores `generatedAt`/`generatedBy`, so repeated syncs do not create commits when content is unchanged.
+- **Track filtering and carry-through**: local enabled tracks are exported. Disabled tracks already present in the remote pack are carried through untouched, so a device that only wants project memory never erases another device's user/global/log data.
+- **Merge**: `MemoryStore.mergeSyncedMemories()` merges by id or content hash with last-write-wins on `updatedAt` (archive/pin state included); synced records get source `sync`. `HistoryIndex.importSyncedSessions()` stores remote recaps with source `sync`; disk/service sessions always win on an id collision. Repeated pull is idempotent.
+- **Limits**: pack file ≤ 25 MiB, ≤ 20,000 memories, ≤ 2,000 sessions; import sanitizes/truncates turn text and redacts credentials again.
+
+## Sync providers
+
+**Cloud folder (`syncProvider: directory`)**:
+
+1. create the configured directory if needed;
+2. read `<syncDirectory>/<syncFile>` if present (invalid JSON or wrong format aborts before any overwrite);
+3. merge enabled tracks into local storage;
+4. for `mode: sync`, build the merged pack and atomically write it only if content changed. `mode: pull` never writes.
+
+**Git (`syncProvider: git`)**:
+
+1. `git ls-remote --exit-code --heads <remote> refs/heads/<branch>` classifies remote as existing branch, missing branch (exit 2), or error;
+2. missing branch: create/reset the dedicated cache `$DSH_HOME/memory-continuum/sync-git/`, `git init`, add `origin`, point HEAD at the branch, so the first sync can create an initial commit/root branch;
+3. existing branch: init cache if needed, set origin, `fetch --no-tags origin refs/heads/<branch>`, checkout `-B <branch> FETCH_HEAD` (clean dedicated worktree on conflict), `reset --hard FETCH_HEAD`;
+4. read `syncFile` from the cache (if present); merge enabled tracks locally;
+5. for `mode: sync`, write the rebuilt pack, stage `syncFile`, commit with fixed local author/committer `-c` flags if staged diff exists, then `git push --set-upstream origin HEAD:refs/heads/<branch>`;
+6. on non-fast-forward rejection, retry from fetch at most 3 attempts. Never force-push.
+
+No token is stored. Git runs with `GIT_TERMINAL_PROMPT=0` and `GCM_INTERACTIVE=never` so an unauthenticated remote fails with a clear message instead of hanging; error text has the remote URL replaced and credential-shaped content redacted. Local defaults (write cache, pack size, timeout 60 s) keep the user's project repository untouched.
+
+`syncNow()` is single-flight per engine instance. Failures are recorded in `meta.syncLast` (`ok:false` + message) and surface in the tab; `syncOnStart` only schedules `mode:'pull'` (background, read-only), never a push.
+
+## Settings
+
+Defaults come from plugin config (`syncProvider: 'off'` etc.). Settings saved from the tab are stored in `store.json` meta `syncSettings` and override the sync subset of config on reads. `mergeSyncSettings()` validates provider, branch (`safe Git ref` character set, no leading `-`/`..`), relative sync file path (no absolute/`..`), booleans, and clamps numeric caps. `syncProvider: 'off'` plus empty target yields `configured:false`; UI sync buttons are disabled until a provider and target exist.
+
 ## HTTP surface
 
-`lib/api.js` registers three exact routes:
+`lib/api.js` registers five exact routes:
 
 - `GET /memory-continuum/api/state?query=&scope=&archived=0|1`
 - `POST /memory-continuum/api/import` `{legacy?,sessions?,force?}`
 - `POST /memory-continuum/api/memory` `{id, action: "archive"|"restore"}`
+- `POST /memory-continuum/api/sync/config` `{provider?, directory?, remote?, branch?, user?, global?, projects?, projectHistory?, logs?, onStart?}`
+- `POST /memory-continuum/api/sync` `{mode: "pull"|"sync"}`
 
 Handlers validate methods and JSON bodies, enforce a 64 KiB body limit, use `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`, and never include stack traces in responses. DSH's existing web admission is the outer access boundary; the plugin adds no CORS allowance.
 
 ## Browser half
 
-`client.js` is a dependency-free CommonJS factory registered through `window.__ModuleLoader__.load({ id: 'dsh-memory-continuum', factory })`. It requires only `react` from the DSH module table, registers `zh`/`en` dictionaries and mounts one tab via `ctx.slots.inject('plugins.tab', …)` with id `memory-continuum` and order 45. Its CSS is injected once under `style[data-plugin-css="dsh-memory-continuum/ui.css"]`, with every selector scoped under `.mc-*`. There are no globals, no remote-service calls, and no modifications to other plugins' DOM.
+`client.js` is a dependency-free CommonJS factory registered through `window.__ModuleLoader__.load({ id: 'dsh-memory-continuum', factory })`. It requires only `react` from the DSH module table, registers `zh`/`en` dictionaries and mounts one tab via `ctx.slots.inject('plugins.tab', …)` with id `memory-continuum` and order 45. Its CSS is injected once under `style[data-plugin-css="dsh-memory-continuum/ui.css"]`, with every selector scoped under `.mc-*`. The tab renders the sync card (provider, target fields, track checkboxes, startup-pull, save/pull/sync buttons, last-sync status) and calls only the package's own routes using same-origin fetch. There are no globals, no `remote.pluginManager` calls, and no modifications to other plugins' DOM.

@@ -211,3 +211,88 @@ test('host apply works without webServer (headless/TUI) and does not throw', () 
     cleanDir(root)
   }
 })
+
+test('HTTP sync endpoints validate configuration, persist it and run directory sync', async () => {
+  const root = tempDir()
+  let server = null
+  try {
+    const config = resolveConfig({
+      memoryDir: join(root, 'data'),
+      legacyMemoryDir: join(root, 'legacy'),
+      sessionsDir: join(root, 'sessions'),
+      syncProvider: 'off',
+    }, { DSH_HOME: root })
+    const engine = new MemoryContinuumEngine(config)
+    engine.store.add({ content: '云同步 HTTP 测试记忆', scope: 'user' })
+    const serverInstance = http.createServer(createHttpHandler(engine))
+    server = serverInstance
+    await new Promise((resolve) => serverInstance.listen(0, '127.0.0.1', resolve))
+    const base = `http://127.0.0.1:${serverInstance.address().port}`
+    const post = (path, body) => fetch(base + path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+
+    const initial = await (await fetch(base + API_PATHS.state)).json()
+    assert.equal(initial.ok, true)
+    assert.equal(initial.sync.syncProvider, 'off')
+    assert.equal(initial.sync.configured, false)
+
+    const missingTarget = await post(API_PATHS.syncConfig, { provider: 'git', remote: '' })
+    assert.equal(missingTarget.status, 400)
+    assert.match((await missingTarget.json()).message, /Git 远程仓库地址/)
+    const unknown = await post(API_PATHS.syncConfig, { nope: true })
+    assert.equal(unknown.status, 400)
+    const beforeConfigSync = await post(API_PATHS.sync, { mode: 'sync' })
+    assert.equal(beforeConfigSync.status, 400)
+
+    const syncDir = join(root, 'cloud-folder')
+    const savedResponse = await post(API_PATHS.syncConfig, {
+      provider: 'directory',
+      directory: syncDir,
+      branch: 'main',
+      user: true,
+      global: true,
+      projects: true,
+      projectHistory: true,
+      logs: false,
+      onStart: false,
+    })
+    assert.equal(savedResponse.status, 200)
+    const saved = await savedResponse.json()
+    assert.equal(saved.ok, true)
+    assert.equal(saved.sync.syncProvider, 'directory')
+    assert.equal(saved.sync.configured, true)
+    assert.equal(saved.sync.syncUser, true)
+    assert.equal(saved.sync.syncLogs, false)
+
+    const stateAfter = await (await fetch(base + API_PATHS.state)).json()
+    assert.equal(stateAfter.sync.configured, true)
+    assert.match(stateAfter.sync.syncDirectory, /cloud-folder/)
+
+    const badBranch = await post(API_PATHS.syncConfig, { branch: '--upload-pack=bad' })
+    assert.equal(badBranch.status, 400)
+    const kept = await (await fetch(base + API_PATHS.state)).json()
+    assert.equal(kept.sync.syncProvider, 'directory')
+    assert.equal(kept.sync.syncBranch, 'main')
+
+    const syncResponse = await post(API_PATHS.sync, { mode: 'sync' })
+    assert.equal(syncResponse.status, 200)
+    const summary = await syncResponse.json()
+    assert.equal(summary.ok, true)
+    assert.equal(summary.summary.pushed, true)
+    assert.equal(summary.sync.lastSync.ok, true)
+    const pullResponse = await post(API_PATHS.sync, { mode: 'pull' })
+    assert.equal(pullResponse.status, 200)
+    assert.equal((await pullResponse.json()).summary.mode, 'pull')
+    const badMode = await post(API_PATHS.sync, { mode: 'destroy' })
+    assert.equal(badMode.status, 400)
+    const methodNotAllowed = await fetch(base + API_PATHS.syncConfig)
+    assert.equal(methodNotAllowed.status, 405)
+    assert.equal(methodNotAllowed.headers.get('allow'), 'POST')
+  } finally {
+    if (server) await new Promise((resolve) => server.close(resolve))
+    cleanDir(root)
+  }
+})

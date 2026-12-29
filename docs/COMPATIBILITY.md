@@ -27,10 +27,10 @@ Upstream `dsh-memory-evolve` 0.1.0 was **not** enabled in the joint profile: its
 | Bundle row | `memory-continuum` | `plugin-butler`, `delete-session`, `dsh-purge` |
 | Package name | `dsh-memory-continuum` | `dsh-plugin-butler`, `@kagurazakayashi/dsh-delete-session`, `dsh-purge-community` |
 | Tools | `continuum_remember`, `continuum_recall`, `continuum_list`, `continuum_forget`, `continuum_import` | original tool names (e.g. `memory`, `dtodo`, `de_*`) are untouched |
-| HTTP | `/memory-continuum/api/state`, `/import`, `/memory` | `/delete-session/delete`, `/memory-evolve/api/*`, purge routes |
+| HTTP | `/memory-continuum/api/state`, `/import`, `/memory`, `/sync`, `/sync/config` | `/delete-session/delete`, `/memory-evolve/api/*`, purge routes |
 | Plugins tab | `plugins.tab` id `memory-continuum`, order 45 | Butler id `plugin-butler`, order 40 |
 | CSS | `.mc-root` / `.mc-*` only | `.dshpb-*`, `.dshds-*`, etc. |
-| Storage | `$DSH_HOME/memory-continuum/{store.json,history.json}` | plugin-owned; legacy dir read-only |
+| Storage | `$DSH_HOME/memory-continuum/{store.json,history.json,sync-git/}` (Git cache optional) | plugin-owned; legacy dir read-only; external sync only touches user-configured pack in chosen cloud target/repo |
 
 ## Behavior checks
 
@@ -42,6 +42,11 @@ Unit tests (`npm test`) cover:
 - snapshot excludes archived memories and other projects' curated memories, excludes the current session from old-session digest, stays within `maxSnapshotChars`, and preserves literal `{{...}}`;
 - tool CRUD, dedupe, redaction, subagent write limits, archive/restore, output-schema validation;
 - HTTP state/import/archive/restore, invalid methods/bodies/oversize requests;
+- project identity: normalized Git remote forms (`https`, `ssh`, `git@host:path`) map to one key; two clones at different paths match; local paths fall back to path keys;
+- directory sync between simulated devices: compact curated memories + capped project recaps transfer, new device at another path with the same Git remote sees them in its first snapshot and recall; archive state syncs; repeated pull is idempotent; unrelated project/log tracks are not leaked; disabled tracks carried in the cloud are not erased;
+- Git sync against a local bare repository: creates a new branch from an empty repo, commits/pushes once, repeated sync is a no-op without new commits, second device pulls and pushes back, first device pulls the update;
+- `syncOnStart`: a configured new device pulls in the background at plugin startup without overwriting/pushing the cloud pack;
+- sync settings validation and HTTP `/sync/config`, `/sync` endpoints, invalid provider targets/modes;
 - DSH 0.4-style client loader registration, tab id/order/locale, and cleanup;
 - package exports, bundle row, Node/DSH engine ranges and packed file list.
 
@@ -53,5 +58,6 @@ Live isolated-profile verification (documented in the project handoff and reprod
 4. Synthetic old legacy memories and two synthetic old sessions are auto-imported on first boot; stats show them and the tab lists their snippets without any manual import click.
 5. HTTP route checks return JSON; the other three plugins' tabs/actions remain present.
 6. Deleting a seeded old session removes its automatic history entry after rescan.
+7. In the **跨设备云同步** card, selecting the cloud-folder target for a synthetic folder, saving, clicking **合并并同步到云端**, and clicking **拉取云端** succeeds through the real DSH HTTP host. The resulting `memory-sync.json` contains only enabled tracks (3 memories, 2 project recaps, 3 turns in the fixture), the UI shows “同步正常”, and no error-level console entries appear. An actual Git remote is covered by the local bare-repository unit test; real GitHub push uses the same Git provider with the user's credential manager.
 
 No real user session contents are copied into this repository or its test fixtures.

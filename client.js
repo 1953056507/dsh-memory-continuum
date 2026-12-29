@@ -65,6 +65,38 @@ window.__ModuleLoader__.load({
         kindLog: "日志",
         labelUser: "用户",
         labelAssistant: "助手",
+        sourceSync: "云同步",
+        syncTitle: "跨设备云同步",
+        syncSubtitle: "配置一次云端后，新设备拉取即可接上项目记忆。只交换所勾选轨道和精简项目近况，不搬完整会话或工作区文件。",
+        syncProvider: "同步方式",
+        syncOff: "关闭",
+        syncDirectory: "云盘目录（OneDrive / 坚果云等）",
+        syncGit: "Git 私有仓库",
+        syncDirectoryPlaceholder: "云盘同步目录的绝对路径",
+        syncRemotePlaceholder: "https://github.com/你的账号/私有记忆仓库.git",
+        syncBranch: "分支",
+        syncTracks: "同步内容",
+        trackUser: "用户档案",
+        trackGlobal: "全局记忆",
+        trackProjects: "项目记忆",
+        trackProjectHistory: "项目近况摘要",
+        trackLogs: "旧日志",
+        syncOnStart: "启动时自动拉取（不自动推送）",
+        saveSync: "保存同步设置",
+        savingSync: "保存中…",
+        pullSync: "拉取云端",
+        pullingSync: "拉取中…",
+        pushSync: "合并并同步到云端",
+        pushingSync: "同步中…",
+        syncNotConfigured: "尚未配置云同步",
+        syncNever: "还没有同步记录",
+        syncSaved: "云同步设置已保存",
+        syncOkBadge: "同步正常",
+        syncFailedBadge: "同步失败",
+        syncOffBadge: "未启用",
+        syncRunningBadge: "同步中",
+        syncPrivacy: "请使用私有 Git 仓库或私有云盘目录。同步包是未额外加密的 JSON，包含所选轨道的记忆和项目近况摘要；不会上传完整会话文件或项目源码。",
+        syncRunningHint: "同步只按需执行；启动自动拉取只读取云端，推送需要点击按钮。",
         footerNote: "旧记忆只读导入；存储、工具、路由与界面样式均独立于“插件管家”“删除会话”等其他插件。删除旧会话后，下一次扫描会同步移除其自动索引。",
       },
       en: {
@@ -117,6 +149,38 @@ window.__ModuleLoader__.load({
         kindLog: "Log",
         labelUser: "User",
         labelAssistant: "Assistant",
+        sourceSync: "Cloud sync",
+        syncTitle: "Cross-device cloud sync",
+        syncSubtitle: "Configure a cloud target once; a new device can pull compact project memory and recaps instead of the full history or workspace files.",
+        syncProvider: "Sync method",
+        syncOff: "Off",
+        syncDirectory: "Cloud folder (OneDrive, Dropbox, etc.)",
+        syncGit: "Private Git repository",
+        syncDirectoryPlaceholder: "Absolute path of the cloud-synced folder",
+        syncRemotePlaceholder: "https://github.com/your-name/private-memory-repo.git",
+        syncBranch: "Branch",
+        syncTracks: "Tracks",
+        trackUser: "User profile",
+        trackGlobal: "Global memory",
+        trackProjects: "Project memory",
+        trackProjectHistory: "Project recaps",
+        trackLogs: "Legacy logs",
+        syncOnStart: "Pull on startup (never auto-push)",
+        saveSync: "Save sync settings",
+        savingSync: "Saving…",
+        pullSync: "Pull from cloud",
+        pullingSync: "Pulling…",
+        pushSync: "Merge & sync to cloud",
+        pushingSync: "Syncing…",
+        syncNotConfigured: "Cloud sync not configured",
+        syncNever: "No sync yet",
+        syncSaved: "Cloud sync settings saved",
+        syncOkBadge: "Synced",
+        syncFailedBadge: "Sync failed",
+        syncOffBadge: "Off",
+        syncRunningBadge: "Syncing",
+        syncPrivacy: "Use a private Git repo or private cloud folder. The sync pack is unencrypted JSON containing selected memories and compact project recaps; full session files and project source are never uploaded.",
+        syncRunningHint: "Sync is on demand; startup pull is read-only. Pushing always requires the sync button.",
         footerNote: "Old data is imported read-only. Storage, tools, routes and UI styles are isolated from Plugin Butler, Delete Session and other plugins. After an old session is deleted, the next scan drops its automatic index entries.",
       },
     };
@@ -150,6 +214,22 @@ window.__ModuleLoader__.load({
       ".mc-noticeSuccess{border-color:rgba(34,160,90,.32);background:rgba(34,160,90,.075);color:var(--dsw-alias-label-primary);}",
       ".mc-noticeError{border-color:rgba(220,38,38,.32);background:rgba(220,38,38,.065);color:var(--dsw-alias-label-primary);}",
       ".mc-noticeBody{flex:1;min-width:0;overflow-wrap:anywhere;}",
+      ".mc-sync{padding:13px 14px;border:.5px solid var(--dsw-alias-border-l4);border-radius:12px;background:var(--dsw-alias-bg-layer-3);display:flex;flex-direction:column;gap:10px;}",
+      ".mc-syncHead{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap;}",
+      ".mc-syncHeadText{flex:1;min-width:220px;}",
+      ".mc-syncTitle{margin:0;font-size:13px;font-weight:650;color:var(--dsw-alias-label-primary);}",
+      ".mc-syncSub{margin:3px 0 0;color:var(--dsw-alias-label-tertiary);font-size:11.5px;line-height:1.6;}",
+      ".mc-syncGrid{display:flex;gap:8px 10px;flex-wrap:wrap;align-items:flex-end;}",
+      ".mc-field{display:flex;flex-direction:column;gap:4px;min-width:150px;flex:1 1 220px;}",
+      ".mc-fieldNarrow{flex:0 1 150px;min-width:110px;}",
+      ".mc-fieldLabel{font-size:11px;color:var(--dsw-alias-label-tertiary);line-height:1.5;}",
+      ".mc-syncChecks{display:flex;gap:6px 14px;flex-wrap:wrap;align-items:center;}",
+      ".mc-syncActions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}",
+      ".mc-syncStatus{display:flex;align-items:flex-start;gap:7px;flex-wrap:wrap;color:var(--dsw-alias-label-tertiary);font-size:11.5px;line-height:1.6;}",
+      ".mc-syncStatusText{min-width:0;overflow-wrap:anywhere;}",
+      ".mc-syncHint{margin:0;color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:1.6;}",
+      ".mc-badgeSyncOk{color:var(--dsw-alias-state-success-primary,#16a34a);border-color:rgba(34,160,90,.3);background:rgba(34,160,90,.075);}",
+      ".mc-badgeSyncError{color:var(--dsw-alias-state-error-primary,#dc2626);border-color:rgba(220,38,38,.3);background:rgba(220,38,38,.065);}",
       ".mc-section{display:flex;flex-direction:column;gap:8px;}",
       ".mc-sectionHead{display:flex;align-items:center;gap:8px;min-height:26px;}",
       ".mc-sectionTitle{margin:0;font-size:13px;font-weight:650;color:var(--dsw-alias-label-primary);}",
@@ -254,6 +334,18 @@ window.__ModuleLoader__.load({
           body: { id, action },
         });
       },
+      saveSync(settings) {
+        return requestJson(API + "/sync/config", {
+          method: "POST",
+          body: settings,
+        });
+      },
+      syncNow(mode) {
+        return requestJson(API + "/sync", {
+          method: "POST",
+          body: { mode },
+        });
+      },
     };
 
     function formatDate(value, lang) {
@@ -285,6 +377,7 @@ window.__ModuleLoader__.load({
       if (source === "legacy-memory") return t("sourceLegacyMemory");
       if (source === "legacy-log") return t("sourceLegacyLog");
       if (source === "session") return t("sourceSession");
+      if (source === "sync") return t("sourceSync");
       return t("sourceTool");
     }
 
@@ -302,6 +395,36 @@ window.__ModuleLoader__.load({
       if (scope === "project") return t("scopeProject");
       if (scope === "history") return t("scopeHistory");
       return scope;
+    }
+
+    function syncFormFromStatus(status) {
+      return {
+        provider: status && status.syncProvider ? status.syncProvider : "off",
+        directory: status && status.syncDirectory ? status.syncDirectory : "",
+        remote: status && status.syncRemote ? status.syncRemote : "",
+        branch: status && status.syncBranch ? status.syncBranch : "main",
+        user: !status || status.syncUser !== false,
+        global: !status || status.syncGlobal !== false,
+        projects: !status || status.syncProjects !== false,
+        projectHistory: !status || status.syncProjectHistory !== false,
+        logs: Boolean(status && status.syncLogs === true),
+        onStart: Boolean(status && status.syncOnStart === true),
+      };
+    }
+
+    function syncPayloadOf(form) {
+      return {
+        provider: form.provider,
+        directory: form.directory,
+        remote: form.remote,
+        branch: form.branch,
+        user: form.user,
+        global: form.global,
+        projects: form.projects,
+        projectHistory: form.projectHistory,
+        logs: form.logs,
+        onStart: form.onStart,
+      };
     }
 
     function MemoryRow(props) {
@@ -391,6 +514,8 @@ window.__ModuleLoader__.load({
       const aliveRef = React.useRef(true);
       const seqRef = React.useRef(0);
       const timerRef = React.useRef(null);
+      const [syncForm, setSyncForm] = React.useState(null);
+      const syncInitRef = React.useRef(false);
 
       const loadWith = React.useCallback(async (filters, options) => {
         const initial = Boolean(options && options.initial);
@@ -432,6 +557,12 @@ window.__ModuleLoader__.load({
           if (timerRef.current !== null) clearTimeout(timerRef.current);
         };
       }, []);
+
+      React.useEffect(() => {
+        if (!data || !data.sync || syncInitRef.current) return;
+        syncInitRef.current = true;
+        setSyncForm(syncFormFromStatus(data.sync));
+      }, [data]);
 
       const onQueryChange = (value) => {
         setQuery(value);
@@ -497,6 +628,49 @@ window.__ModuleLoader__.load({
         }
       };
 
+      const updateSyncField = (key, value) => {
+        setSyncForm((current) => current ? { ...current, [key]: value } : current);
+      };
+
+      const onSaveSync = async () => {
+        if (busy !== null || !syncForm) return;
+        setBusy("sync:save");
+        setNotice(null);
+        try {
+          const saved = await props.saveSync(syncPayloadOf(syncForm));
+          if (!aliveRef.current) return;
+          if (saved.sync) setSyncForm(syncFormFromStatus(saved.sync));
+          setNotice({ tone: "success", text: saved.message || t("syncSaved") });
+          await loadWith(currentFilters(), { trackBusy: false });
+        } catch (caught) {
+          if (!aliveRef.current) return;
+          setNotice({ tone: "error", text: String((caught && caught.message) || caught || t("requestFailed")) });
+        } finally {
+          if (aliveRef.current) setBusy(null);
+        }
+      };
+
+      const onCloudSync = async (mode) => {
+        if (busy !== null || !syncForm) return;
+        setBusy(mode === "pull" ? "sync:pull" : "sync:sync");
+        setNotice(null);
+        try {
+          const saved = await props.saveSync(syncPayloadOf(syncForm));
+          if (!aliveRef.current) return;
+          if (saved.sync) setSyncForm(syncFormFromStatus(saved.sync));
+          const result = await props.syncNow(mode);
+          if (!aliveRef.current) return;
+          setNotice({ tone: "success", text: result.message || t("syncSaved") });
+          await loadWith(currentFilters(), { trackBusy: false });
+        } catch (caught) {
+          if (!aliveRef.current) return;
+          setNotice({ tone: "error", text: String((caught && caught.message) || caught || t("requestFailed")) });
+          try { await loadWith(currentFilters(), { trackBusy: false }); } catch { /* ignore */ }
+        } finally {
+          if (aliveRef.current) setBusy(null);
+        }
+      };
+
       const memStats = data && data.stats && data.stats.memory ? data.stats.memory : {};
       const histStats = data && data.stats && data.stats.history ? data.stats.history : {};
       const memories = data && Array.isArray(data.memories) ? data.memories : [];
@@ -556,6 +730,180 @@ window.__ModuleLoader__.load({
           t("showArchived")
         )
       );
+
+      const syncStatus = data && data.sync ? data.sync : null;
+      const syncLast = syncStatus && syncStatus.lastSync ? syncStatus.lastSync : null;
+      const syncLocked = working || Boolean(syncStatus && syncStatus.running);
+      let syncCard = null;
+      if (syncForm) {
+        const checkbox = (key, label) => h(
+          "label",
+          { className: "mc-check", key },
+          h("input", {
+            type: "checkbox",
+            checked: Boolean(syncForm[key]),
+            disabled: syncLocked,
+            ["data-mc-sync-" + key]: "",
+            onChange: (event) => updateSyncField(key, event.target.checked),
+          }),
+          label
+        );
+        const syncBadge = syncLast
+          ? (syncLast.ok ? t("syncOkBadge") : t("syncFailedBadge"))
+          : (syncForm.provider !== "off"
+            ? (syncStatus && syncStatus.running ? t("syncRunningBadge") : t("syncNever"))
+            : t("syncOffBadge"));
+        const syncBadgeClass = syncLast
+          ? (syncLast.ok ? "mc-badge mc-badgeSyncOk" : "mc-badge mc-badgeSyncError")
+          : "mc-badge";
+        const syncStatusText = syncLast
+          ? formatDate(syncLast.at, lang) + " · " + (syncLast.message || "")
+          : (syncForm.provider === "off" ? t("syncNotConfigured") : t("syncNever"));
+        syncCard = h(
+          "section",
+          { className: "mc-sync", "data-mc-sync": "" },
+          h(
+            "div",
+            { className: "mc-syncHead" },
+            h(
+              "div",
+              { className: "mc-syncHeadText" },
+              h("h3", { className: "mc-syncTitle" }, t("syncTitle")),
+              h("p", { className: "mc-syncSub" }, t("syncSubtitle"))
+            )
+          ),
+          h(
+            "div",
+            { className: "mc-syncGrid" },
+            h(
+              "label",
+              { className: "mc-field mc-fieldNarrow" },
+              h("span", { className: "mc-fieldLabel" }, t("syncProvider")),
+              h(
+                "select",
+                {
+                  className: "mc-select",
+                  "data-mc-sync-provider": "",
+                  value: syncForm.provider,
+                  disabled: syncLocked,
+                  onChange: (event) => updateSyncField("provider", event.target.value),
+                },
+                h("option", { value: "off" }, t("syncOff")),
+                h("option", { value: "directory" }, t("syncDirectory")),
+                h("option", { value: "git" }, t("syncGit"))
+              )
+            ),
+            syncForm.provider === "directory" ? h(
+              "label",
+              { className: "mc-field" },
+              h("span", { className: "mc-fieldLabel" }, t("syncDirectory")),
+              h("input", {
+                type: "text",
+                className: "mc-input",
+                "data-mc-sync-directory": "",
+                value: syncForm.directory,
+                placeholder: t("syncDirectoryPlaceholder"),
+                disabled: syncLocked,
+                onChange: (event) => updateSyncField("directory", event.target.value),
+              })
+            ) : null,
+            syncForm.provider === "git" ? h(
+              "label",
+              { className: "mc-field" },
+              h("span", { className: "mc-fieldLabel" }, t("syncGit")),
+              h("input", {
+                type: "text",
+                className: "mc-input",
+                "data-mc-sync-remote": "",
+                value: syncForm.remote,
+                placeholder: t("syncRemotePlaceholder"),
+                disabled: syncLocked,
+                onChange: (event) => updateSyncField("remote", event.target.value),
+              })
+            ) : null,
+            syncForm.provider === "git" ? h(
+              "label",
+              { className: "mc-field mc-fieldNarrow" },
+              h("span", { className: "mc-fieldLabel" }, t("syncBranch")),
+              h("input", {
+                type: "text",
+                className: "mc-input",
+                "data-mc-sync-branch": "",
+                value: syncForm.branch,
+                disabled: syncLocked,
+                onChange: (event) => updateSyncField("branch", event.target.value),
+              })
+            ) : null
+          ),
+          syncForm.provider !== "off" ? h(
+            "div",
+            { className: "mc-syncChecks" },
+            checkbox("user", t("trackUser")),
+            checkbox("global", t("trackGlobal")),
+            checkbox("projects", t("trackProjects")),
+            checkbox("projectHistory", t("trackProjectHistory")),
+            checkbox("logs", t("trackLogs"))
+          ) : null,
+          syncForm.provider !== "off" ? h(
+            "label",
+            { className: "mc-check" },
+            h("input", {
+              type: "checkbox",
+              checked: syncForm.onStart,
+              disabled: syncLocked,
+              "data-mc-sync-onStart": "",
+              onChange: (event) => updateSyncField("onStart", event.target.checked),
+            }),
+            t("syncOnStart")
+          ) : null,
+          h(
+            "div",
+            { className: "mc-syncActions" },
+            h(
+              "button",
+              {
+                type: "button",
+                className: "mc-btn",
+                "data-action": "save-sync",
+                disabled: syncLocked,
+                onClick: () => void onSaveSync(),
+              },
+              busy === "sync:save" ? t("savingSync") : t("saveSync")
+            ),
+            h(
+              "button",
+              {
+                type: "button",
+                className: "mc-btn",
+                "data-action": "pull-sync",
+                disabled: syncLocked || syncForm.provider === "off",
+                onClick: () => void onCloudSync("pull"),
+              },
+              busy === "sync:pull" ? t("pullingSync") : t("pullSync")
+            ),
+            h(
+              "button",
+              {
+                type: "button",
+                className: "mc-btn mc-btnPrimary",
+                "data-action": "sync-now",
+                disabled: syncLocked || syncForm.provider === "off",
+                onClick: () => void onCloudSync("sync"),
+              },
+              busy === "sync:sync" ? t("pushingSync") : t("pushSync")
+            ),
+            h("span", { className: "mc-spacer" }),
+            h(
+              "div",
+              { className: "mc-syncStatus", "data-mc-sync-status": "" },
+              h("span", { className: syncBadgeClass }, syncBadge),
+              h("span", { className: "mc-syncStatusText" }, syncStatusText)
+            )
+          ),
+          h("p", { className: "mc-syncHint" }, t("syncPrivacy")),
+          h("p", { className: "mc-syncHint" }, t("syncRunningHint"))
+        );
+      }
 
       const noticeNode = notice
         ? h(
@@ -686,6 +1034,7 @@ window.__ModuleLoader__.load({
           )
         ),
         statNodes,
+        syncCard,
         toolbar,
         noticeNode,
         errorNotice,
