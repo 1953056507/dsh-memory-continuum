@@ -1,0 +1,8 @@
+# Bundle patch for dsh-memory-continuum.
+# This plugin uses its own row id, package name, storage directory, tool prefix,
+# HTTP routes and Plugins-page tab id so it can coexist with other DSH plugins.
+# Do NOT insert this row again in the profile patch: the bundle patch already
+# registers it, and a duplicate loader id would prevent DSH from starting.
+- insert:
+    - id: memory-continuum
+      name: dsh-memory-continuum

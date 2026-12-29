@@ -1,0 +1,67 @@
+{
+  "name": "dsh-memory-continuum",
+  "version": "0.1.0",
+  "description": "DeepSeek Harness 0.4 memory continuity plugin: persistent cross-session memory plus automatic, read-only backfill of legacy dsh-memory-evolve data and older DSH sessions. 跨会话长期记忆与旧会话/旧记忆自动继承。",
+  "license": "MIT",
+  "type": "module",
+  "main": "lib/index.js",
+  "icon": "./icon.svg",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "client.js",
+    "cordis.patch.yml",
+    "scripts",
+    "icon.svg",
+    "docs",
+    "README.md",
+    "README.en.md",
+    "CHANGELOG.md",
+    "NOTICE.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "check": "node scripts/check-package.mjs",
+    "pack:dry": "npm pack --dry-run"
+  },
+  "engines": {
+    "node": ">=22.15.0",
+    "dsh": ">=0.4.0-rc.1 <0.5.0-0"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
+      ]
+    }
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "memory",
+    "long-term-memory",
+    "session-continuity",
+    "memory-evolve"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/1953056507/dsh-memory-continuum.git"
+  },
+  "homepage": "https://github.com/1953056507/dsh-memory-continuum#readme",
+  "bugs": {
+    "url": "https://github.com/1953056507/dsh-memory-continuum/issues"
+  }
+}
