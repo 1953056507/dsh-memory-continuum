@@ -7,6 +7,7 @@
 3. **Isolation**: the plugin owns every identifier it introduces and depends only on public DSH seams.
 4. **Bounded prompt cost**: injection is deterministic, character-budgeted, marked as non-instruction data, and never interpolates user text as prompt template variables.
 5. **Portable continuity without full sync**: a manually configured, on-demand cloud pack carries selected memories and compact project recaps so a new device recognizes a cloned project without copying the whole DSH home.
+6. **Cheap, conservative memory capture**: explicit memory cues in user turns become long-term memories without extra model calls; ambiguous task chatter is left in old-session backfill only.
 
 ## Host wiring
 
@@ -35,6 +36,7 @@ All resources are registered through `ctx.effect` and removed on dispose. Headle
 - `MemoryStore` (`store.json`): curated memories.
 - `HistoryIndex` (`history.json`): old-session turns and file signatures.
 - Sync settings and last-sync result live in `store.json`'s `meta` (`syncSettings`, `syncLast`, `syncDeviceId`).
+- `lib/extract.js` contains the deterministic cue extractor; `meta.autoExtract` records the latest scan summary.
 
 `initializeSync()` performs, in order:
 
@@ -120,6 +122,30 @@ Service sync (`sessionPersistence.list()` + `open(id, 'read')` + `handle.read()`
 
 `renderSnapshot` sections in order: user profile, global memory, current project memory, old-session digest, footer. Per-item text is capped at 900 characters; preamble, curated blocks, history block and footer are budgeted against `maxSnapshotChars` (minimum 1500). If the final string still exceeds budget, it is truncated as a last resort. `interpolate: false` keeps literal braces and any prompt-like text inert.
 
+## Auto extraction
+
+`extractMemoryCandidates(session, { maxPerSession })` is a pure function over an indexed root session's user turns:
+
+1. fenced code blocks are removed; lines/sentences are split at Chinese sentence punctuation and English sentence boundaries (period + whitespace + capital) without splitting URLs/dotted identifiers;
+2. explicit cues are matched: `记住/记一下/记着/别忘了/remember that`, bounded `以后…都/不要/…` / `今后…`, `每次…`, `回答时…`, `统一/默认用…`, explicit first-person preferences (`我喜欢/习惯/偏好`), `我的…是`, English `I prefer/always use/never…` and English memory prefixes;
+3. a standalone cue line followed by up to four bullet/continuation lines promotes those lines (e.g. `记住：\n- 每次修改后先跑测试`);
+4. candidates are rejected if they are questions, contain requester task prefixes (`帮我/你先/请看/internal/URL/absolute path`), query phrases (`能不能/可不可以/如何`), secrets or redaction markers, length outside 6–400, small talk, or `以后再说/以后吧`;
+5. a candidate with project markers (`这个项目/本项目/这个仓库/当前项目/this project/this repo`) and a known project path becomes `{scope:'project', kind:'decision', projectPath, projectKey}`; all other cues become `{scope:'user', kind:'preference'}`;
+6. cleaned text removes the memory wrapper (`记住：`/`Remember that`) but keeps the user's own wording, so nothing is invented;
+7. per-session cap 6, per-content dedupe, createdAt from the source turn's timestamp, source `{type:'auto-extract', sessionId, turn}`.
+
+`MemoryContinuumEngine.extractMemoriesFromHistory()` iterates sessions newest-first, skips subagents, compares candidate hashes against every stored memory hash (including archived ones), adds fresh candidates through `MemoryStore.addMany()` with `reactivate:false`, and records `meta.autoExtract`. Therefore repeated calls are no-ops, and archiving an auto memory prevents resurrection.
+
+Lifecycle:
+
+- `initializeSync()` runs extraction after session scanning, legacy import and project-key hydration when `autoExtractMemories` is true (default);
+- `ensureFresh()` runs extraction after incremental disk scans that parsed/removed sessions;
+- `syncFromService()` triggers extraction when service catch-up parsed sessions;
+- `importAll()` exposes the summary under `sessions.extraction` and includes the added count in its message;
+- the UI button / `POST /api/extract` calls the same method regardless of the auto flag, giving a manual retry.
+
+There is intentionally **no LLM summarization** in this path: no extra provider calls/tokens, deterministic results, and 0 new entries is a valid outcome for task-only chats. The extractor is conservative by design; richer semantic consolidation would be a separate opt-in feature.
+
 ## Project identity
 
 Curated records of `scope: 'project'` carry both `projectPath` and `projectKey`. `createProjectIdentityResolver()` asks `git -C <path> config --get remote.origin.url` (falling back to the first configured remote) with a short timeout and normalizes it with `normalizeGitRemoteUrl()`:
@@ -182,11 +208,12 @@ Defaults come from plugin config (`syncProvider: 'off'` etc.). Settings saved fr
 
 ## HTTP surface
 
-`lib/api.js` registers five exact routes:
+`lib/api.js` registers six exact routes:
 
 - `GET /memory-continuum/api/state?query=&scope=&archived=0|1`
 - `POST /memory-continuum/api/import` `{legacy?,sessions?,force?}`
 - `POST /memory-continuum/api/memory` `{id, action: "archive"|"restore"}`
+- `POST /memory-continuum/api/extract` — run extraction and return `{ok, message, extraction, stats}`
 - `POST /memory-continuum/api/sync/config` `{provider?, directory?, remote?, branch?, user?, global?, projects?, projectHistory?, logs?, onStart?}`
 - `POST /memory-continuum/api/sync` `{mode: "pull"|"sync"}`
 

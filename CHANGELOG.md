@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.0 — 2026-12-30
+
+- **Automatic long-term memory extraction** from old/new sessions:
+  - conservative, local, rule-based extraction of explicit memory cues in user turns ("记住…", "以后都…", "每次…", "I prefer…", "Remember that…");
+  - handles "记住：" followed by 1–4 bullet lines; skips questions, code blocks, task-command prefixes, secrets/redacted text, small talk and transient phrases;
+  - classifies project-marker sentences (`这个项目/this repo…` + project path) as `scope=project, kind=decision`; other cues become `scope=user, kind=preference`;
+  - auto-runs at startup, incrementally when new sessions are indexed, during import/rescan, and on demand through the new **Extract memories** button / `POST /memory-continuum/api/extract`;
+  - idempotent hash dedupe, per-session and total caps (`autoExtractMemories`, `autoExtractMaxPerSession`, `autoExtractMaxTotal`), archived auto memories are never recreated;
+  - source label **自动提炼 / Auto-extracted**; counts toward long-term memory, snapshot injection and cloud sync.
+- UI header now offers **提炼长期记忆 / Extract memories** (primary), plus existing rescan/refresh; client registers `/extract` route.
+- 44 unit tests, including extractor rules, auto-extraction lifecycle, archive dedupe and HTTP `/extract`.
+
 ## 0.1.0 — 2026-12-30
 
 - Initial standalone release for DeepSeek Harness 0.4.

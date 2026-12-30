@@ -296,3 +296,61 @@ test('HTTP sync endpoints validate configuration, persist it and run directory s
     cleanDir(root)
   }
 })
+
+test('HTTP extract endpoint promotes old-session cues into curated long-term memories', async () => {
+  const root = tempDir()
+  let server = null
+  try {
+    const cwd = 'C:\\work\\alpha'
+    writeSessionLog(join(root, 'sessions'), makeSessionRecords({
+      id: 'session-extract-api',
+      cwd,
+      title: 'API 提炼测试',
+      omitUserTurn: true,
+      turns: [
+        { user: '记住：以后回答先给结论。', assistant: '好的。' },
+        { user: '以后这个项目都用 pnpm。', assistant: '明白。' },
+      ],
+    }), { dirName: '--alpha--' })
+    const config = resolveConfig({
+      memoryDir: join(root, 'data'),
+      legacyMemoryDir: join(root, 'legacy'),
+      sessionsDir: join(root, 'sessions'),
+      autoExtractMemories: false,
+    }, { DSH_HOME: root })
+    const engine = new MemoryContinuumEngine(config)
+    engine.initializeSync()
+    const serverInstance = http.createServer(createHttpHandler(engine))
+    server = serverInstance
+    await new Promise((resolve) => serverInstance.listen(0, '127.0.0.1', resolve))
+    const base = `http://127.0.0.1:${serverInstance.address().port}`
+
+    const before = await (await fetch(base + API_PATHS.state)).json()
+    assert.equal(before.stats.memory.activeCurated, 0)
+    const response = await fetch(base + API_PATHS.extract, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{}',
+    })
+    assert.equal(response.status, 200)
+    const payload = await response.json()
+    assert.equal(payload.ok, true)
+    assert.equal(payload.extraction.added, 2)
+    assert.equal(payload.stats.memory.activeCurated, 2)
+    assert.match(payload.message, /提炼新增 2 条/)
+    const after = await (await fetch(base + API_PATHS.state)).json()
+    assert.ok(after.memories.some((memory) => memory.source === 'auto-extract' && memory.scope === 'user'))
+    assert.ok(after.memories.some((memory) => memory.source === 'auto-extract' && memory.scope === 'project'))
+
+    const again = await (await fetch(base + API_PATHS.extract, { method: 'POST', body: '{}' })).json()
+    assert.equal(again.extraction.added, 0)
+    assert.equal(again.extraction.duplicates, 2)
+    assert.match(again.message, /没有发现新的可提炼长期记忆/)
+    const wrongMethod = await fetch(base + API_PATHS.extract)
+    assert.equal(wrongMethod.status, 405)
+    assert.equal(wrongMethod.headers.get('allow'), 'POST')
+  } finally {
+    if (server) await new Promise((resolve) => server.close(resolve))
+    cleanDir(root)
+  }
+})

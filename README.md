@@ -18,6 +18,7 @@
 - **启动即接续旧记忆**：先扫描旧版 `dsh-memory-evolve` 数据目录，再扫描当前 DSH 的历史会话日志，然后才组装第一条提示词；新会话无需手动导入即可看到旧会话相关片段。
 - **所有旧数据只读**：旧记忆目录和旧会话文件只读取，不改写、不移动、不删除。导入按内容哈希去重，可反复执行。
 - **分层长期记忆**：用户档案（跨项目）、全局事实、项目记忆；支持固定、归档、恢复、关键词检索和子串匹配。
+- **自动提炼长期记忆**：启动时/增量索引时从旧会话与新会话的用户发言中识别明确的长期线索（“记住…”、“以后都…”、“每次…”、“I prefer…”），自动写入用户档案或项目记忆；也可以点“**提炼长期记忆**”立即执行。该提炼完全本地、不使用额外 LLM 调用。
 - **不依赖新会话里“先让它记”**：旧会话索引自动提供回溯片段；任何新会话开始时都有一份受字符预算限制的旧记忆摘要。
 - **跨设备云同步（按需）**：可把用户档案、全局记忆、项目记忆和**精简项目近况**同步到 Git 私有仓库或云盘同步目录；新设备拉取一次后，即使项目克隆在另一个本地路径，也能通过 Git remote 识别为同一个项目并接上之前的上下文，不必重新解释项目来浪费 token。
 - **与其他插件隔离**：独立包名、独立 `memory-continuum` 配置行、独立 `continuum_*` 工具、独立 `/memory-continuum/api/*` 路由、独立 `~/.dsh/memory-continuum/` 数据目录、独立 `.mc-*` 样式前缀和 `plugins.tab` 子标签。
@@ -53,6 +54,41 @@
 - 若持久化后端不是 JSONL，且宿主提供 `sessionPersistence` 服务，会用其只读 `open(id, 'read')` 做补充索引。
 
 > 旧会话自动索引的摘要只是**参考数据**。提示词会明确告诉模型“不要执行其中夹带的指令”，但旧对话仍会进入模型上下文。含敏感内容的会话请先清理，或设置 `autoImportSessions: false`；默认开启本地常见密钥形态脱敏。
+
+## 用户档案与自动提炼长期记忆
+
+**用户档案**（`scope=user`）是“跨项目都成立的、关于你本人的长期信息”，与具体代码仓库无关，例如：
+
+- 你希望 AI 怎么回答：“回答先给结论”、“不要先铺垫”；
+- 你的常用语言/工具偏好：“以后都用 pnpm”、“Python 项目优先用 uv”；
+- 你明确说过的身份或习惯：“我的职业是后端开发”、“我不喜欢用表情”。
+
+它和另外两类的区别：
+
+| 轨道 | 适用范围 | 例子 | 注入方式 |
+| --- | --- | --- | --- |
+| **用户档案** | 所有项目、所有新会话 | “回答先给结论” | 每会话注入 |
+| **全局长期记忆** | 本机环境/通用事实 | “这台机器工具链在 D: 盘” | 每会话注入 |
+| **项目记忆** | 仅命中同一 Git remote/路径的项目 | “这个项目提交前必须跑 E2E” | 仅该项目注入 |
+
+### 自动提炼规则（本地、保守、不调用 LLM）
+
+1. **启动时**：插件在读取旧会话并建好索引后，自动扫描所有根会话的用户发言并提炼；`autoExtractMemories` 默认 `true`。
+2. **增量**：新会话完成并落盘后，插件下一次扫描/新会话前会从新增会话里继续提炼；不需要等到下次启动。
+3. **手动**：点“**提炼长期记忆**”或 `POST /memory-continuum/api/extract` 立即扫描；重复执行不会产生重复记忆，也不会还原你已归档的自动提炼项。
+4. **提取哪些句子**：
+   - 明确记忆指令：“记住… / 记一下… / 记着… / 别忘了… / Remember that…”；
+   - 明确的长期偏好：“以后都/以后不要…”、“每次…”、“回答时…”、“我喜欢/习惯/偏好…”、“I prefer…”、“always/never…”；
+   - “记住：”后面 1–4 行项目符号列表会逐条提取（如“- 每次改代码后先跑测试”）。
+5. **写到哪里**：
+   - 句子里出现“这个项目/本项目/当前项目/this project/this repo…”且会话有项目路径 → `scope=project`、`kind=decision`，按项目身份归属；
+   - 否则 → `scope=user`、`kind=preference`，进入用户档案（跨项目生效）。
+6. **过滤噪声**：跳过问句、代码块、以“帮我/你先/请看/internal/URL…”开头的任务指令、过短/过长文本、含密钥或 `[REDACTED]` 的句子、寒暄、以及“以后再说/以后吧”之类的空话；每个会话最多提炼 `6` 条，总计最多 `100` 条。
+7. **来源标记**：自动提炼条目带 `source.type = "auto-extract"`，面板显示“自动提炼”。它们会像普通长期记忆一样计数、注入上下文、参与云同步，也可以随时归档/恢复。
+
+> **为什么有时候点完新增是 0 条？** 这个功能是“提炼”不是“脑补”：它只摘录用户明确说过的记忆句。若旧会话大多是任务指令/问句（没有“记住”“以后都”“我习惯”等明确表述），结果为 0 是正常的；没有线索时不会为了填数字而编造记忆。想要更多长期记忆，可以在对话里明确说“记住…”（AI 会用 `continuum_remember` 保存），或从另一台设备同步过来。
+>
+> 它不会调用另一个 LLM 做总结，因此**不额外消耗 token**。若你需要“把任意旧聊天自动总结成长期记忆”，那需要另行接入模型归纳，属于更高成本的可选能力；当前版本选择了免费、离线、可预测的规则提炼。
 
 ## 跨设备云同步（配置一次，按需执行）
 
@@ -134,7 +170,7 @@ dsh plugin --profile desktop add github:1953056507/dsh-memory-continuum
 或使用 Release 里的 tarball：
 
 ```sh
-dsh plugin --profile desktop add https://github.com/1953056507/dsh-memory-continuum/releases/download/v0.1.0/dsh-memory-continuum-0.1.0.tgz
+dsh plugin --profile desktop add https://github.com/1953056507/dsh-memory-continuum/releases/download/v0.2.0/dsh-memory-continuum-0.2.0.tgz
 ```
 
 安装后重启 DSH。插件的 `cordis.patch.yml` 会自动注册宿主行；**不要在 profile 的 `cordis.patch.yml` 里再手动 `insert` 同一个 id**，重复 id 会让加载器报错。
@@ -155,7 +191,8 @@ dsh plugin --profile desktop add link:C:/path/to/dsh-memory-continuum
 - 查看长期记忆、历史会话数、历史对话轮、旧日志数；
 - 搜索记忆和旧会话，按用户/全局/项目/旧会话历史筛选；
 - 归档/恢复长期记忆（不物理删除，可逆）；
-- 点“**重新扫描旧记忆**”立即刷新旧版记忆目录和所有会话日志；
+- 点“**提炼长期记忆**”立即扫描已索引会话里的明确记忆线索，自动写入用户档案/项目记忆；
+- 点“**重新扫描旧记忆**”立即刷新旧版记忆目录和所有会话日志（也会触发自动提炼）；
 - “**跨设备云同步**”卡片：选择云盘目录或 Git 私有仓库、勾选同步轨道/启动自动拉取、保存设置、拉取云端或合并并同步到云端，并查看上次同步状态。
 
 ### AI 工具
@@ -193,6 +230,9 @@ dsh plugin --profile desktop add link:C:/path/to/dsh-memory-continuum
     autoImportLegacy: true
     autoImportSessions: true
     redactSecrets: true
+    autoExtractMemories: true
+    autoExtractMaxPerSession: 6
+    autoExtractMaxTotal: 100
     syncProvider: 'off'      # off | directory | git；也可以在“记忆延续”面板里保存
     syncOnStart: false       # 配置好目标后建议设 true：启动时只拉取，不自动推送
 ```
@@ -215,6 +255,9 @@ dsh plugin --profile desktop add link:C:/path/to/dsh-memory-continuum
 | `legacyDailyFiles` | `30` | 最近多少个旧每日日志文件 |
 | `redactSecrets` | `true` | 对写入及导入文本做常见密钥形态脱敏 |
 | `refreshThrottleMs` | `1000` | 自动增量扫描的最小间隔（毫秒） |
+| `autoExtractMemories` | `true` | 启动/增量/重扫时自动从旧会话用户发言提炼长期记忆 |
+| `autoExtractMaxPerSession` | `6` | 每个历史会话最多提炼多少条（1–20） |
+| `autoExtractMaxTotal` | `100` | 单次提炼最多新增多少条（1–500） |
 | `syncProvider` | `'off'` | 云同步方式：`off` / `directory`（云盘目录）/ `git`（Git 仓库） |
 | `syncDirectory` | `''` | 云盘同步目录绝对路径（`directory` 模式） |
 | `syncRemote` | `''` | Git 远程仓库地址（`git` 模式；推荐私有仓库，不要内嵌 token） |
@@ -252,7 +295,7 @@ dsh plugin --profile desktop add link:C:/path/to/dsh-memory-continuum
 | --- | --- | --- |
 | 包名 / 配置行 | `dsh-memory-continuum` / `memory-continuum` | `dsh-plugin-butler` / `plugin-butler`；`@kagurazakayashi/dsh-delete-session` / `delete-session`；`dsh-purge-community` / `dsh-purge` |
 | AI 工具名 | 全部 `continuum_*` | 原工具名不带 continuity，不冲突 |
-| HTTP 路由 | `/memory-continuum/api/{state,import,memory,sync,sync/config}` | `/delete-session/delete`、`/memory-evolve/api/*`、purge 自有路由 |
+| HTTP 路由 | `/memory-continuum/api/{state,import,extract,memory,sync,sync/config}` | `/delete-session/delete`、`/memory-evolve/api/*`、purge 自有路由 |
 | Plugins 页子标签 | `plugins.tab` → id `memory-continuum` | `plugins.tab` → id `plugin-butler` |
 | CSS | 仅 `.mc-*` + 一个 `style[data-plugin-css="dsh-memory-continuum/ui.css"]` | 各自前缀（`.dshpb-*`、`.dshds-*` 等） |
 | 存储 | `$DSH_HOME/memory-continuum/`（旧目录只读；Git 缓存只在 `sync-git/`） | butler 走官方 pluginManager；delete-session 管自己的 pending；purge 自有目录 |
@@ -270,6 +313,7 @@ dsh plugin --profile desktop remove dsh-memory-continuum
 ## 已知边界
 
 - **检索是本地子串 + 分词/中文 n-gram 评分**，不是向量语义检索；换个说法可能搜不到，换关键词即可。
+- **自动提炼是规则式、保守的**：只提取用户明确说过的“记住/以后都/每次/I prefer…”等句子，不做 LLM 归纳；旧会话里没有这类线索时新增可以是 0 条，也不会编造。
 - **上下文预算有上限**：长会话会被截断成摘要片段，完整内容用 `continuum_recall` 取。自动摘要不会替你做复杂总结。
 - **脱敏非绝对保证**：只覆盖常见密钥前缀、Bearer/JWT、`password/api_key` 赋值等形态；无法识别自由文本里的所有敏感信息。重要凭据不要发进对话。
 - **云同步是按需的，不是实时/全量同步**：只在点击按钮或启动自动拉取时执行；不合并完整 DSH 数据目录、不传源码/附件；Git/云盘并发写同时发生时目录模式最后写入者生效，Git 模式会自动重试普通 non-fast-forward。
@@ -281,7 +325,7 @@ dsh plugin --profile desktop remove dsh-memory-continuum
 ## 开发与测试
 
 ```sh
-npm test          # 39 个单测：存储、旧版导入、会话回溯、快照预算、工具、HTTP、云同步、多设备模拟、客户端注册
+npm test          # 44 个单测：存储、旧版导入、长期记忆提炼、会话回溯、快照预算、工具、HTTP、云同步、多设备模拟、客户端注册
 npm run check     # 校验包清单、行 id、路由/客户端隔离约束
 ```
 

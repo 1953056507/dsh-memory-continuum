@@ -21,6 +21,8 @@ window.__ModuleLoader__.load({
         subtitle: "跨会话长期记忆与旧会话回溯。启动时自动只读扫描旧版 dsh-memory-evolve 记忆目录和此前的 DSH 会话；旧数据不会被改写或删除。",
         rescan: "重新扫描旧记忆",
         rescanning: "扫描中…",
+        extractMemories: "提炼长期记忆",
+        extracting: "提炼中…",
         refresh: "刷新",
         refreshing: "读取中…",
         statMemories: "长期记忆",
@@ -66,6 +68,7 @@ window.__ModuleLoader__.load({
         labelUser: "用户",
         labelAssistant: "助手",
         sourceSync: "云同步",
+        sourceAutoExtract: "自动提炼",
         syncTitle: "跨设备云同步",
         syncSubtitle: "配置一次云端后，新设备拉取即可接上项目记忆。只交换所勾选轨道和精简项目近况，不搬完整会话或工作区文件。",
         syncProvider: "同步方式",
@@ -105,6 +108,8 @@ window.__ModuleLoader__.load({
         subtitle: "Long-term cross-session memory with old-session backfill. On startup it reads legacy dsh-memory-evolve memories and older DSH sessions without modifying or deleting the source data.",
         rescan: "Rescan old memory",
         rescanning: "Scanning…",
+        extractMemories: "Extract memories",
+        extracting: "Extracting…",
         refresh: "Refresh",
         refreshing: "Loading…",
         statMemories: "Memories",
@@ -150,6 +155,7 @@ window.__ModuleLoader__.load({
         labelUser: "User",
         labelAssistant: "Assistant",
         sourceSync: "Cloud sync",
+        sourceAutoExtract: "Auto-extracted",
         syncTitle: "Cross-device cloud sync",
         syncSubtitle: "Configure a cloud target once; a new device can pull compact project memory and recaps instead of the full history or workspace files.",
         syncProvider: "Sync method",
@@ -328,6 +334,9 @@ window.__ModuleLoader__.load({
           body: { legacy: true, sessions: true, force: true },
         });
       },
+      extractMemories() {
+        return requestJson(API + "/extract", { method: "POST", body: {} });
+      },
       memoryAction(id, action) {
         return requestJson(API + "/memory", {
           method: "POST",
@@ -384,6 +393,7 @@ window.__ModuleLoader__.load({
       if (source === "legacy-log") return t("sourceLegacyLog");
       if (source === "session") return t("sourceSession");
       if (source === "sync") return t("sourceSync");
+      if (source === "auto-extract") return t("sourceAutoExtract");
       return t("sourceTool");
     }
 
@@ -605,6 +615,23 @@ window.__ModuleLoader__.load({
           const result = await props.rescan();
           if (!aliveRef.current) return;
           setNotice({ tone: "success", text: result.message || t("noticeRescanDone") });
+          await loadWith(currentFilters(), { trackBusy: false });
+        } catch (caught) {
+          if (!aliveRef.current) return;
+          setNotice({ tone: "error", text: String((caught && caught.message) || caught || t("requestFailed")) });
+        } finally {
+          if (aliveRef.current) setBusy(null);
+        }
+      };
+
+      const onExtractMemories = async () => {
+        if (busy !== null) return;
+        setBusy("extract");
+        setNotice(null);
+        try {
+          const result = await props.extractMemories();
+          if (!aliveRef.current) return;
+          setNotice({ tone: "success", text: result.message || t("extracting") });
           await loadWith(currentFilters(), { trackBusy: false });
         } catch (caught) {
           if (!aliveRef.current) return;
@@ -1020,6 +1047,17 @@ window.__ModuleLoader__.load({
               {
                 type: "button",
                 className: "mc-btn mc-btnPrimary",
+                "data-action": "extract",
+                disabled: working,
+                onClick: () => void onExtractMemories(),
+              },
+              busy === "extract" ? t("extracting") : t("extractMemories")
+            ),
+            h(
+              "button",
+              {
+                type: "button",
+                className: "mc-btn",
                 "data-action": "rescan",
                 disabled: working,
                 onClick: () => void onRescan(),

@@ -46,7 +46,7 @@ test('cordis patch inserts exactly one memory-continuum row and does not duplica
 
 test('all plugin-facing identifiers are isolated and prefixed', () => {
   const paths = Object.values(API_PATHS)
-  assert.equal(new Set(paths).size, 5)
+  assert.equal(new Set(paths).size, 6)
   assert.ok(paths.every((path) => path.startsWith('/memory-continuum/api/')))
   assert.ok(!paths.some((path) => path.startsWith('/delete-session') || path.includes('plugin-manager') || path.includes('memory-evolve')))
   assert.equal(DEFAULTS.autoImportLegacy, true)
@@ -131,6 +131,7 @@ test('client bundle registers a Plugins-page tab via the DSH 0.4 module loader',
   assert.equal(typeof face.loadState, 'function')
   assert.equal(typeof face.rescan, 'function')
   assert.equal(typeof face.memoryAction, 'function')
+  assert.equal(typeof face.extractMemories, 'function')
   assert.equal(typeof face.saveSync, 'function')
   assert.equal(typeof face.syncNow, 'function')
   assert.match(state.dictionaries.dictionaries.zh.syncTitle, /云同步/)
